@@ -24,7 +24,7 @@ public final class Obfuscator {
 
     static final Pattern TOKEN = Pattern.compile(
             "(?<comment>//[^\\n]*|/\\*.*?\\*/)|(?<pre>^[ \\t]*#[^\\n]*)|(?<ident>[A-Za-z_]\\w*)"
-                    + "|(?<num>\\d+\\.?\\d*(?:[eE][-+]?\\d+)?[fFuU]?|\\.\\d+(?:[eE][-+]?\\d+)?[fF]?)|(?<ws>\\s+)"
+                    + "|(?<num>0[xX][0-9a-fA-F]+[uU]?|\\d+\\.?\\d*(?:[eE][-+]?\\d+)?[fFuU]?|\\.\\d+(?:[eE][-+]?\\d+)?[fF]?)|(?<ws>\\s+)"
                     // two character operators stay one token, so "a - -b" (two tokens) and "a--" (one) can be told apart
                     + "|(?<op>\\+\\+|--|[-+*/<>=!]=|&&|\\|\\||\\^\\^|<<|>>|.)",
             Pattern.DOTALL | Pattern.MULTILINE);
