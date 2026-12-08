@@ -99,12 +99,13 @@ public final class Builder {
                 file.obfuscate() && !readable,
                 file.check() && !noCheck,
                 file.skript() || skriptFlag,
-                file.remap());
+                file.remap(),
+                file.packFolder(), file.skriptFolder());
 
         Project project = Project.load(dir);
         Forge forge = new Forge(project, System.out::println, settings);
         Path zip = forge.build(settings.obfuscate(), settings.check());
-        if (settings.skript()) forge.writeSkript(zip.getParent());
+        if (settings.skript()) forge.writeSkript(forge.skriptFolder(zip));
         System.out.println("done: " + zip);
     }
 

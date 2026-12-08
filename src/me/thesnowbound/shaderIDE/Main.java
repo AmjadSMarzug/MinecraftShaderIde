@@ -423,6 +423,7 @@ public final class Main extends JFrame {
                 error("Couldn't copy the commands", ex);
             }
         }));
+        build.add(item("Output Folders...", KeyStroke.getKeyStroke(KeyEvent.VK_P, InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK), this::outputFolders));
         build.addSeparator();
         obfuscate.setSelected(PREFS.getBoolean("obfuscate", true));
         check.setSelected(PREFS.getBoolean("check", true));
@@ -1277,6 +1278,48 @@ public final class Main extends JFrame {
         fileMenu(pathAt(e)).show(tree, e.getX(), e.getY());
     }
 
+    // where the pack and the Skript get copied after a build. blank means the project's build folder
+    private void outputFolders() {
+        if (project == null) return;
+        try {
+            me.thesnowbound.shaderIDE.build.BuildConfig current = me.thesnowbound.shaderIDE.build.BuildConfig.read(project.dir);
+            JTextField pack = new JTextField(current.packFolder() == null ? "" : current.packFolder(), 30);
+            JTextField skript = new JTextField(current.skriptFolder() == null ? "" : current.skriptFolder(), 30);
+            JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 6, 6));
+            form.add(new JLabel("Pack folder (the zip is copied here after each build)"));
+            form.add(folderRow(pack));
+            form.add(new JLabel("Skript folder (the .sk file is written here)"));
+            form.add(folderRow(skript));
+            form.add(new JLabel("Leave a box blank to use the project's build folder. Relative paths count from the project."));
+            if (JOptionPane.showConfirmDialog(this, form, "Output folders", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+            me.thesnowbound.shaderIDE.build.BuildConfig.save(project.dir, new me.thesnowbound.shaderIDE.build.BuildConfig(
+                    current.obfuscate(), current.check(), current.skript(), current.remap(),
+                    blankToNull(pack.getText()), blankToNull(skript.getText())));
+            log("output folders saved to build.json");
+            Fx.toast(this, "Output folders saved", false, null, null);
+        } catch (IOException | RuntimeException ex) {
+            error("Couldn't save the output folders", ex);
+        }
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
+    }
+
+    // a text box with a Browse button that picks a folder
+    private JPanel folderRow(JTextField field) {
+        JButton browse = new JButton("Browse...");
+        browse.addActionListener(e -> {
+            JFileChooser pick = new JFileChooser();
+            pick.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            if (pick.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) field.setText(pick.getSelectedFile().getAbsolutePath());
+        });
+        JPanel row = new JPanel(new java.awt.BorderLayout(6, 0));
+        row.add(field, java.awt.BorderLayout.CENTER);
+        row.add(browse, java.awt.BorderLayout.EAST);
+        return row;
+    }
+
     // commits the project and pushes it. a project that isn't a git repo yet gets a repo made for it first
     private void commitAndPush() {
         if (project == null) return;
@@ -1896,7 +1939,7 @@ public final class Main extends JFrame {
                 Project p = Project.load(dir);
                 Forge forge = new Forge(p, this::publish);
                 Path zip = forge.build(ob, ck);
-                if (sk) forge.writeSkript(zip.getParent());
+                if (sk) forge.writeSkript(forge.skriptFolder(zip));
                 return zip;
             }
 

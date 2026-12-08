@@ -81,7 +81,18 @@ public final class Forge {
         this.config = config;
     }
 
+    // where the Skript goes: the Skript folder from build.json, or next to the pack
+    public Path skriptFolder(Path zip) {
+        return config.skriptFolder() == null ? zip.getParent() : resolveHere(config.skriptFolder());
+    }
+
+    // a relative folder in build.json counts from the project folder
+    Path resolveHere(String folder) {
+        return project.dir.resolve(folder).normalize();
+    }
+
     public Path writeSkript(Path dir) throws IOException {
+        Files.createDirectories(dir);
         Path file = Skript.write(project, objects, materials, overlays, dir);
         log.accept("wrote " + file);
         return file;
@@ -190,6 +201,13 @@ public final class Forge {
         Path zip = project.dir.resolve("build").resolve(project.name + ".zip");
         zip(out, zip);
         log.accept("built " + zip);
+        if (config.packFolder() != null) {
+            Path folder = resolveHere(config.packFolder());
+            Files.createDirectories(folder);
+            Path copy = folder.resolve(zip.getFileName());
+            Files.copy(zip, copy, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            log.accept("copied the pack to " + copy);
+        }
         return zip;
     }
 
