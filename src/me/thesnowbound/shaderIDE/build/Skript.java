@@ -35,6 +35,73 @@ public final class Skript {
             @@ITEMS@@
                 return ""
 
+            function @@CMD@@TextColour(id: text) :: text:
+                if id is "toxic":
+                    return "#FE0101"
+                if id is "electric":
+                    return "#FE0201"
+                if id is "party":
+                    return "#FE0301"
+                if id is "ghost":
+                    return "#FE0401"
+                if id is "jelly":
+                    return "#FE0501"
+                if id is "candy":
+                    return "#FE0601"
+                if id is "spin":
+                    return "#FE0701"
+                if id is "rain":
+                    return "#FE0801"
+                if id is "sunset":
+                    return "#FE0901"
+                if id is "glitch":
+                    return "#FE0A01"
+                if id is "starlight":
+                    return "#FE0B01"
+                if id is "water":
+                    return "#FE0C01"
+                if id is "neon":
+                    return "#FE0D01"
+                if id is "shake":
+                    return "#FE0E01"
+                if id is "bobbing":
+                    return "#FE0F01"
+                if id is "flag":
+                    return "#FE1001"
+                if id is "frostbite":
+                    return "#FE1101"
+                if id is "dissolve":
+                    return "#FE1201"
+                if id is "rainbow":
+                    return "#FE1301"
+                if id is "decrypting":
+                    return "#FE1401"
+                if id is "slime_drip":
+                    return "#FE1501"
+                if id is "coin_flip":
+                    return "#FE1601"
+                if id is "fire":
+                    return "#FE1701"
+                if id is "bloody":
+                    return "#FE1801"
+                if id is "witch":
+                    return "#FE1901"
+                if id is "nether":
+                    return "#FE1A01"
+                if id is "typewriter":
+                    return "#FE1B01"
+                if id is "legendary":
+                    return "#FE1C01"
+                if id is "hop":
+                    return "#FE1D01"
+                if id is "sticker":
+                    return "#FE1E01"
+                if id is "slime":
+                    return "#FE1F01"
+                if id is "enchanted":
+                    return "#FE2001"
+                return ""
+
             function @@CMD@@Kind(id: text) :: text:
             @@KINDS@@
                 return "sky"
@@ -99,8 +166,8 @@ public final class Skript {
 
             # no permission line on purpose, Minecraft hides commands you lack the permission for,
             # so it's checked in the trigger instead and everyone can at least see it
-            command /@@CMD@@ [<text>] [<text>] [<text>]:
-                usage: /@@CMD@@ <sky|off|place|size|clear|overlay|give|material|info|tour|list>
+            command /@@CMD@@ [<text>] [<text>] [<text>] [<text>] [<text>] [<text>] [<text>] [<text>]:
+                usage: /@@CMD@@ <sky|off|place|size|clear|overlay|give|material|info|tour|text|list>
                 trigger:
                     if sender is a player:
                         if player is not op:
@@ -117,6 +184,7 @@ public final class Skript {
                         send "{@p} /@@CMD@@ material <name> &8- &7puts a material in your main hand"
                         send "{@p} /@@CMD@@ info <name> &8- &7says what kind of effect it is"
                         send "{@p} /@@CMD@@ tour <sky|overlay|off> &8- &7goes through each one, four seconds apart"
+                        send "{@p} /@@CMD@@ text <effect> <message> &8- &7says it in a text effect, /@@CMD@@ text list shows them"
                         stop
                     if arg-1 is "list":
                         send "{@p} skies: &f@@SKYLIST@@"
@@ -163,6 +231,32 @@ public final class Skript {
                         stop
                     if arg-2 isn't set:
                         send "{@p} &cwhich one? /@@CMD@@ list shows them"
+                        stop
+                    # text says a message in one of the demo text effects. the pack's text shader reads the colour of the
+                    # text: red FE, blue 01, and the green byte picks the effect. the message is the words after the effect name
+                    if arg-1 is "text":
+                        if arg-2 is "list":
+                            send "{@p} text effects: &f@@TEXTLIST@@"
+                            stop
+                        sender is a player
+                        if @@CMD@@TextColour(arg-2) is "":
+                            send "{@p} &cno text effect called %arg-2%, try /@@CMD@@ text list"
+                            stop
+                        if arg-3 isn't set:
+                            send "{@p} &cwhat should it say? /@@CMD@@ text <effect> <message>"
+                            stop
+                        set {_msg} to arg-3
+                        if arg-4 is set:
+                            set {_msg} to "%{_msg}% %arg-4%"
+                        if arg-5 is set:
+                            set {_msg} to "%{_msg}% %arg-5%"
+                        if arg-6 is set:
+                            set {_msg} to "%{_msg}% %arg-6%"
+                        if arg-7 is set:
+                            set {_msg} to "%{_msg}% %arg-7%"
+                        if arg-8 is set:
+                            set {_msg} to "%{_msg}% %arg-8%"
+                        make console execute command "tellraw %player% \\{""text"":""%{_msg}%"",""color"":""%@@CMD@@TextColour(arg-2)%""\\}"
                         stop
                     # tour walks through every sky or overlay in the pack, four seconds each, so each one can be checked in turn
                     if arg-1 is "tour":
@@ -370,6 +464,7 @@ public final class Skript {
                 .replace("@@SKYLIST@@", list(skies))
                 .replace("@@OBJECTLIST@@", list(things))
                 .replace("@@MATERIALLIST@@", list(mats))
+                .replace("@@TEXTLIST@@", "toxic, electric, party, ghost, jelly, candy, spin, rain, sunset, glitch, starlight, water, neon, shake, bobbing, flag, frostbite, dissolve, rainbow, decrypting, slime_drip, coin_flip, fire, bloody, witch, nether, typewriter, legendary, hop, sticker, slime, enchanted")
                 .replace("@@TOURSKY@@", listLiteral(skies))
                 .replace("@@TOUROVER@@", listLiteral(overs))
                 .replace("@@OVERLAYLIST@@", list(overs))
