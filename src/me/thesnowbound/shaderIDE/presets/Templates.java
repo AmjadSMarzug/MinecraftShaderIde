@@ -153,6 +153,7 @@ public final class Templates {
             new Example("web_beat", "Web Beat", "Sky", "a cell web that fades in, holds, and fades out in a steady beat"),
             new Example("web_sky_bulk", "Web Sky 32 Colours", "Sky", "32 colours in one effect. BulkEffect Example"),
             new Example("vignette_bulk", "Swirl Vignette 32 Colours", "Overlay", "32 colours in one effect. BulkEffect Example"),
+            new Example("shockwave_sky", "Shockwave", "Sky", "a ring of pushed space rolls out and bends the stars"),
             new Example("dream_pastel", "Dream Pastel", "Sky", "peach and lilac with puffy clouds"));
 
     public static final String NEW_SURFACE = """
