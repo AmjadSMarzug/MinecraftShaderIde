@@ -154,6 +154,9 @@ public final class Templates {
             new Example("web_sky_bulk", "Web Sky 32 Colours", "Sky", "32 colours in one effect. BulkEffect Example"),
             new Example("vignette_bulk", "Swirl Vignette 32 Colours", "Overlay", "32 colours in one effect. BulkEffect Example"),
             new Example("shockwave_sky", "Shockwave", "Sky", "a ring of pushed space rolls out and bends the stars"),
+            new Example("beam_object", "Beam", "Object", "a glowing column of light rising through the item"),
+            new Example("laser_object", "Laser", "Object", "a thin red laser that wobbles and flickers"),
+            new Example("trail_particle_object", "Trail Particle", "Object", "a spark that loops through the item and leaves a fading trail"),
             new Example("dream_pastel", "Dream Pastel", "Sky", "peach and lilac with puffy clouds"));
 
     public static final String NEW_SURFACE = """
