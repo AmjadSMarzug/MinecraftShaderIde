@@ -41,7 +41,19 @@ public final class Forge {
     static final List<String> DECOY_NAMES = List.of("sky_palette", "warp_fold", "noise_cache", "ray_budget", "cloud_lod",
             "haze_mix", "star_seed", "tone_curve", "dust_layer", "grain_tap", "aurora_band", "glint_mask", "wave_rig",
             "ember_bank", "fog_ramp", "ring_plate", "shard_set", "pulse_grid", "veil_ops", "drift_table");
-    static final Pattern INCLUDE = Pattern.compile("#(?:moj_import|include)\\s*<([^>]+)>");
+    // text effects are drawn by the game's text shader. ids go from TEXT_FIRST up, and the chat colour for one is #FC, 4 x id, #F8
+    static final int TEXT_FIRST = 33, TEXT_LAST = 63;
+    // one effect as the text shader gets it: its number, the entry function, and the code
+    record TextFx(String id, int n, String entry, String code) {}
+    // the game's text shader files for a tier, from the demo text pack. legacy also has a json
+    record TextTier(String tier, String vsh, String fsh, String json) {}
+    static final List<TextTier> TEXT_TIERS = List.of(
+            new TextTier("legacy", "rendertype_text.vsh", "rendertype_text.fsh", "rendertype_text.json"),
+            new TextTier("ubo", "rendertype_text.vsh", "rendertype_text.fsh", null),
+            new TextTier("26_1", "rendertype_text.vsh", "rendertype_text.fsh", null),
+            new TextTier("26_2", "text.vsh", "text.fsh", null),
+            new TextTier("26_3", "text.vsh", "text.fsh", null));
+    static final Pattern INCLUDE = Pattern.compile("(?m)^\\s*#(?:moj_import|include)\\s*<([^>]+)>");
 
     private final Project project;
     private final Consumer<String> log;
@@ -52,6 +64,9 @@ public final class Forge {
     private final BuildConfig config;
     private final Map<String, Object> effectNames = new java.util.LinkedHashMap<>();
     private final java.util.Set<String> skipped = new java.util.HashSet<>();
+    // text effects, with their numbers, after a build. the Skript uses the numbers for its colours
+    private List<TextFx> textFx = new ArrayList<>();
+    private final java.util.Map<String, Integer> textIds = new java.util.LinkedHashMap<>();
 
     // works out where the item's cube is from how the view position and texture position change across the screen,
     // then gives the object effects a ray that starts on the cube's surface in -1..1 box space
@@ -81,6 +96,77 @@ public final class Forge {
         this.config = config;
     }
 
+    // the IDE's text effects go into the game's text shader for each tier, which is the demo text pack's shader with the
+    // effects added. with no text effects the game's own text shader is left alone
+    private void writeText(Path out) throws IOException {
+        if (textFx.isEmpty()) return;
+        for (TextTier tt : TEXT_TIERS) {
+            Tier t = tier(tt.tier());
+            Path core = (t.folder().isEmpty() ? out : out.resolve(t.folder())).resolve("assets/minecraft/shaders/core");
+            Files.createDirectories(core);
+            String vsh = injectText(resource("/tiers/" + tt.tier() + "/" + tt.vsh()), false);
+            String fsh = injectText(resource("/tiers/" + tt.tier() + "/" + tt.fsh()), true);
+            Files.writeString(core.resolve(tt.vsh()), stamp(vsh), StandardCharsets.UTF_8);
+            Files.writeString(core.resolve(tt.fsh()), stamp(fsh), StandardCharsets.UTF_8);
+            if (tt.json() != null) Files.writeString(core.resolve(tt.json()), resource("/tiers/" + tt.tier() + "/" + tt.json()), StandardCharsets.UTF_8);
+        }
+    }
+
+    private Tier tier(String name) {
+        return TIERS.stream().filter(x -> x.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    // the vertex shader only needs to know the numbers are real, and the fragment shader draws them
+    String injectText(String src, boolean fragment) {
+        int last = TEXT_FIRST + textFx.size() - 1;
+        String known = "bool rtx_known(int id) {";
+        String head = "\n    if (id >= " + TEXT_FIRST + " && id <= " + last + ") return true;";
+        src = onlyOnce(src, known, known + head);
+        if (!fragment) return src;
+        StringBuilder fns = new StringBuilder();
+        StringBuilder ifs = new StringBuilder();
+        for (TextFx x : textFx) {
+            fns.append(prefixed(x.code(), x.entry())).append('\n');
+            fns.append("vec4 ideText").append(x.n()).append("(rtx_Fx f) {vec4 l=ide_").append(x.entry())
+               .append("(f.p,f.size,f.t);return vec4(l.rgb,clamp(l.a,0.0,1.0)*rtx_G(f.p));}\n");
+            ifs.append("\n    if (id == ").append(x.n()).append(") return ideText").append(x.n()).append("(f);");
+        }
+        String dispatch = "vec4 rtx_dispatch(int id, rtx_Fx f) {";
+        return onlyOnce(src, dispatch, fns + dispatch + ifs);
+    }
+
+    private static String onlyOnce(String src, String anchor, String with) {
+        if (src.indexOf(anchor) < 0 || src.indexOf(anchor, src.indexOf(anchor) + 1) >= 0) {
+            throw new IllegalStateException("the text shader template has no single \"" + anchor + "\" to add the text effects to");
+        }
+        return src.replace(anchor, with);
+    }
+
+    // the IDE's helper functions get an ide_ prefix, so they can't clash with the names already in the game's text shader
+    static String prefixed(String code, String entry) {
+        Matcher m = Pattern.compile("(?m)^[A-Za-z_]\\w*\\s+([A-Za-z_]\\w*)\\s*\\(").matcher(code);
+        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        while (m.find()) names.add(m.group(1));
+        names.add(entry);
+        String out = code;
+        for (String name : names) {
+            out = out.replaceAll("\\b" + Pattern.quote(name) + "\\b", "ide_" + name);
+        }
+        return out;
+    }
+
+    // the files verify checks for a tier: its own, and the text shader when text effects are written
+    private List<String> checkFiles(Tier t) {
+        List<String> files = new ArrayList<>(t.files());
+        if (textFx.isEmpty()) return files;
+        for (TextTier tt : TEXT_TIERS) {
+            if (!tt.tier().equals(t.name())) continue;
+            files.add(tt.vsh());
+            files.add(tt.fsh());
+        }
+        return files;
+    }
+
     // where the Skript goes: the Skript folder from build.json, or next to the pack
     public Path skriptFolder(Path zip) {
         return config.skriptFolder() == null ? zip.getParent() : resolveHere(config.skriptFolder());
@@ -93,7 +179,7 @@ public final class Forge {
 
     public Path writeSkript(Path dir) throws IOException {
         Files.createDirectories(dir);
-        Path file = Skript.write(project, objects, materials, overlays, dir);
+        Path file = Skript.write(project, objects, materials, overlays, textIds, dir);
         log.accept("wrote " + file);
         return file;
     }
@@ -104,6 +190,7 @@ public final class Forge {
         StringBuilder body = new StringBuilder();
         StringBuilder dispatch = new StringBuilder();
         boolean skies = false;
+        List<TextFx> texts = new ArrayList<>();
         for (Project.Effect e : project.effects) {
             String raw = Library.expand(Files.readString(project.dir.resolve(e.file()), StandardCharsets.UTF_8));
             float[] box = Obfuscator.shapeSize(raw);
@@ -112,11 +199,12 @@ public final class Forge {
             String src = Obfuscator.withoutShape(raw);
             // an effect is scrambled only when the build and the effect both ask for it
             me.thesnowbound.shaderIDE.project.Obfuscation style = obfuscate ? e.obfuscation() : me.thesnowbound.shaderIDE.project.Obfuscation.readable();
+            // text effects are plain code in the game's text shader, so they go in without renames or numbers
+            if (Checker.kind(src).equals("text")) style = me.thesnowbound.shaderIDE.project.Obfuscation.readable();
             Result r = ob.compile(e.id(), src, e.defines(), style);
             if (r.kind().equals("text")) {
-                // a text effect is a plain glsl file like the others: it goes through the compiler, and its .glsl is kept
-                // in the build. the pack can't draw text effects yet, so it isn't written into the zip
                 verifyText(e, raw);
+                texts.add(new TextFx(e.id(), 0, r.entry(), r.code()));
                 skipped.add(e.id());
                 continue;
             }
@@ -143,6 +231,18 @@ public final class Forge {
             }
             log.accept("compiled " + e.id());
         }
+        // text effects get numbers from TEXT_FIRST up: the game sends that number in the chat colour
+        if (texts.size() > TEXT_LAST - TEXT_FIRST + 1) {
+            throw new IllegalArgumentException("a pack holds " + (TEXT_LAST - TEXT_FIRST + 1) + " text effects at most, this one has " + texts.size());
+        }
+        textFx = new ArrayList<>();
+        textIds.clear();
+        for (int i = 0; i < texts.size(); i++) {
+            TextFx x = texts.get(i);
+            int n = TEXT_FIRST + i;
+            textFx.add(new TextFx(x.id(), n, x.entry(), x.code()));
+            textIds.put(x.id(), n);
+        }
         // the wrapper code is scrambled for the whole pack when any effect asks for it
         boolean wrapper = obfuscate && project.effects.stream().anyMatch(x -> x.obfuscation().wrapper());
         String frame = "bool drawSky(vec4 texel,vec3 viewPos,vec2 atlasPx,float skyTime,out vec4 skyColor){"
@@ -167,6 +267,7 @@ public final class Forge {
                 Files.writeString(core.resolve(f), text, StandardCharsets.UTF_8);
             }
         }
+        writeText(out);
         writeAssets(out);
         writeMeta(out);
         // decoy include files: nothing loads them, they only make the pack look like it has more to read
@@ -409,7 +510,7 @@ public final class Forge {
         try {
             for (Tier t : TIERS) {
                 Path core = (t.folder().isEmpty() ? out : out.resolve(t.folder())).resolve("assets/minecraft/shaders/core");
-                for (String f : t.files()) {
+                for (String f : checkFiles(t)) {
                     if (f.endsWith(".json")) continue;
                     String stage = f.endsWith(".vsh") ? "vert" : "frag";
                     String src = Files.readString(core.resolve(f), StandardCharsets.UTF_8);

@@ -37,69 +37,70 @@ public final class Skript {
 
             function @@CMD@@TextColour(id: text) :: text:
                 if id is "toxic":
-                    return "#FE0101"
+                    return "#FC04F8"
                 if id is "electric":
-                    return "#FE0201"
+                    return "#FC08F8"
                 if id is "party":
-                    return "#FE0301"
+                    return "#FC0CF8"
                 if id is "ghost":
-                    return "#FE0401"
+                    return "#FC10F8"
                 if id is "jelly":
-                    return "#FE0501"
+                    return "#FC14F8"
                 if id is "candy":
-                    return "#FE0601"
+                    return "#FC18F8"
                 if id is "spin":
-                    return "#FE0701"
+                    return "#FC1CF8"
                 if id is "rain":
-                    return "#FE0801"
+                    return "#FC20F8"
                 if id is "sunset":
-                    return "#FE0901"
+                    return "#FC24F8"
                 if id is "glitch":
-                    return "#FE0A01"
+                    return "#FC28F8"
                 if id is "starlight":
-                    return "#FE0B01"
+                    return "#FC2CF8"
                 if id is "water":
-                    return "#FE0C01"
+                    return "#FC30F8"
                 if id is "neon":
-                    return "#FE0D01"
+                    return "#FC34F8"
                 if id is "shake":
-                    return "#FE0E01"
+                    return "#FC38F8"
                 if id is "bobbing":
-                    return "#FE0F01"
+                    return "#FC3CF8"
                 if id is "flag":
-                    return "#FE1001"
+                    return "#FC40F8"
                 if id is "frostbite":
-                    return "#FE1101"
+                    return "#FC44F8"
                 if id is "dissolve":
-                    return "#FE1201"
+                    return "#FC48F8"
                 if id is "rainbow":
-                    return "#FE1301"
+                    return "#FC4CF8"
                 if id is "decrypting":
-                    return "#FE1401"
+                    return "#FC50F8"
                 if id is "slime_drip":
-                    return "#FE1501"
+                    return "#FC54F8"
                 if id is "coin_flip":
-                    return "#FE1601"
+                    return "#FC58F8"
                 if id is "fire":
-                    return "#FE1701"
+                    return "#FC5CF8"
                 if id is "bloody":
-                    return "#FE1801"
+                    return "#FC60F8"
                 if id is "witch":
-                    return "#FE1901"
+                    return "#FC64F8"
                 if id is "nether":
-                    return "#FE1A01"
+                    return "#FC68F8"
                 if id is "typewriter":
-                    return "#FE1B01"
+                    return "#FC6CF8"
                 if id is "legendary":
-                    return "#FE1C01"
+                    return "#FC70F8"
                 if id is "hop":
-                    return "#FE1D01"
+                    return "#FC74F8"
                 if id is "sticker":
-                    return "#FE1E01"
+                    return "#FC78F8"
                 if id is "slime":
-                    return "#FE1F01"
+                    return "#FC7CF8"
                 if id is "enchanted":
-                    return "#FE2001"
+                    return "#FC80F8"
+            @@TEXTIDE@@
                 return ""
 
             function @@CMD@@Kind(id: text) :: text:
@@ -439,7 +440,7 @@ public final class Skript {
         return cmd.isEmpty() ? "vessel" : cmd;
     }
 
-    public static Path write(Project project, Set<String> objects, Set<String> materials, Set<String> overlays, Path dir) throws IOException {
+    public static Path write(Project project, Set<String> objects, Set<String> materials, Set<String> overlays, java.util.Map<String, Integer> texts, Path dir) throws IOException {
         String cmd = command(project);
         StringBuilder items = new StringBuilder();
         StringBuilder kinds = new StringBuilder();
@@ -449,12 +450,13 @@ public final class Skript {
         List<String> overs = new ArrayList<>();
         for (Project.Effect e : project.effects) {
             items.append("    if {_id} is \"").append(e.id()).append("\":\n        return \"").append(e.item()).append("\"\n");
-            String kind = objects.contains(e.id()) ? "object" : materials.contains(e.id()) ? "material" : overlays.contains(e.id()) ? "overlay" : "sky";
+            String kind = objects.contains(e.id()) ? "object" : materials.contains(e.id()) ? "material" : overlays.contains(e.id()) ? "overlay" : texts.containsKey(e.id()) ? "text" : "sky";
             if (!kind.equals("sky")) kinds.append("    if {_id} is \"").append(e.id()).append("\":\n        return \"").append(kind).append("\"\n");
             (switch (kind) {
                 case "object" -> things;
                 case "material" -> mats;
                 case "overlay" -> overs;
+                case "text" -> new ArrayList<String>();
                 default -> skies;
             }).add(e.id());
         }
@@ -464,7 +466,8 @@ public final class Skript {
                 .replace("@@SKYLIST@@", list(skies))
                 .replace("@@OBJECTLIST@@", list(things))
                 .replace("@@MATERIALLIST@@", list(mats))
-                .replace("@@TEXTLIST@@", "toxic, electric, party, ghost, jelly, candy, spin, rain, sunset, glitch, starlight, water, neon, shake, bobbing, flag, frostbite, dissolve, rainbow, decrypting, slime_drip, coin_flip, fire, bloody, witch, nether, typewriter, legendary, hop, sticker, slime, enchanted")
+                .replace("@@TEXTLIST@@", demoTextNames() + textNames(texts))
+                .replace("@@TEXTIDE@@\n", textColours(texts))
                 .replace("@@TOURSKY@@", listLiteral(skies))
                 .replace("@@TOUROVER@@", listLiteral(overs))
                 .replace("@@OVERLAYLIST@@", list(overs))
@@ -493,6 +496,25 @@ public final class Skript {
     }
 
     // a Skript list literal of the names, like "a", "b". an empty kind gets "none" so the tour still has one entry to report
+    private static final String DEMO_TEXT = "toxic, electric, party, ghost, jelly, candy, spin, rain, sunset, glitch, starlight, water, neon, shake, bobbing, flag, frostbite, dissolve, rainbow, decrypting, slime_drip, coin_flip, fire, bloody, witch, nether, typewriter, legendary, hop, sticker, slime, enchanted";
+
+    private static String demoTextNames() {
+        return DEMO_TEXT;
+    }
+
+    // the IDE's own text effects, by their names
+    private static String textNames(java.util.Map<String, Integer> texts) {
+        return texts.isEmpty() ? "" : ", " + String.join(", ", texts.keySet());
+    }
+
+    // one line per IDE text effect for the text command's colour: the chat colour is #FC, 4 x its number, #F8
+    private static String textColours(java.util.Map<String, Integer> texts) {
+        StringBuilder sb = new StringBuilder();
+        texts.forEach((id, n) -> sb.append("                if id is \"").append(id).append("\":\n                    return \"#FC")
+                .append(String.format("%02X", 4 * n)).append("F8\"\n"));
+        return sb.toString();
+    }
+
     private static String listLiteral(List<String> names) {
         return names.isEmpty() ? "\"none\"" : names.stream().map(n -> "\"" + n + "\"").collect(java.util.stream.Collectors.joining(", "));
     }
