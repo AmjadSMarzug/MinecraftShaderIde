@@ -100,7 +100,7 @@ public final class Skript {
             # no permission line on purpose, Minecraft hides commands you lack the permission for,
             # so it's checked in the trigger instead and everyone can at least see it
             command /@@CMD@@ [<text>] [<text>] [<text>]:
-                usage: /@@CMD@@ <sky|off|place|size|clear|overlay|give|list>
+                usage: /@@CMD@@ <sky|off|place|size|clear|overlay|give|material|info|tour|list>
                 trigger:
                     if sender is a player:
                         if player is not op:
@@ -114,6 +114,9 @@ public final class Skript {
                         send "{@p} /@@CMD@@ size <size> &8- &7resizes the object nearest to you"
                         send "{@p} /@@CMD@@ overlay <name|off> [player|all]"
                         send "{@p} /@@CMD@@ clear &8| &7/@@CMD@@ give <name> &8| &7/@@CMD@@ list"
+                        send "{@p} /@@CMD@@ material <name> &8- &7puts a material in your main hand"
+                        send "{@p} /@@CMD@@ info <name> &8- &7says what kind of effect it is"
+                        send "{@p} /@@CMD@@ tour <sky|overlay|off> &8- &7goes through each one, four seconds apart"
                         stop
                     if arg-1 is "list":
                         send "{@p} skies: &f@@SKYLIST@@"
@@ -160,6 +163,46 @@ public final class Skript {
                         stop
                     if arg-2 isn't set:
                         send "{@p} &cwhich one? /@@CMD@@ list shows them"
+                        stop
+                    # tour walks through every sky or overlay in the pack, four seconds each, so each one can be checked in turn
+                    if arg-1 is "tour":
+                        sender is a player
+                        if arg-2 is "off":
+                            set {@@CMD@@tour::%uuid of player%} to false
+                            send "{@p} tour stopped"
+                            stop
+                        if arg-2 is "sky":
+                            set {_ids::*} to @@TOURSKY@@
+                        else if arg-2 is "overlay":
+                            set {_ids::*} to @@TOUROVER@@
+                        else:
+                            send "{@p} &cthe tour goes through sky or overlay, or stops with off"
+                            stop
+                        set {@@CMD@@tour::%uuid of player%} to true
+                        send "{@p} touring &f%size of {_ids::*}% &7%arg-2%s, four seconds each. /@@CMD@@ tour off stops it"
+                        loop {_ids::*}:
+                            if {@@CMD@@tour::%uuid of player%} is not true:
+                                stop
+                            make console execute command "/@@CMD@@ %arg-2% %loop-value% %player%"
+                            wait 4 seconds
+                        set {@@CMD@@tour::%uuid of player%} to false
+                        send "{@p} tour finished"
+                        stop
+                    # info says what kind of effect a name is and its item, handy when writing tests
+                    if arg-1 is "info":
+                        if @@CMD@@Item(arg-2) is "":
+                            send "{@p} &cthere's nothing called %arg-2%, try /@@CMD@@ list"
+                            stop
+                        send "{@p} &f%arg-2% &7is a &f%@@CMD@@Kind(arg-2)% &7with item &f%@@CMD@@Item(arg-2)%"
+                        stop
+                    # material puts the material's item straight into your main hand, so you can use it right away
+                    if arg-1 is "material":
+                        sender is a player
+                        if @@CMD@@Kind(arg-2) is not "material":
+                            send "{@p} &c%arg-2% isn't a material, /@@CMD@@ list shows them"
+                            stop
+                        make console execute command "item replace entity %player% weapon.mainhand with minecraft:paper[minecraft:item_model=""@@NS@@:%@@CMD@@Item(arg-2)%""]"
+                        send "{@p} &f%arg-2% &7is in your main hand"
                         stop
                     if arg-1 is "overlay":
                         if arg-3 is "all":
@@ -327,6 +370,8 @@ public final class Skript {
                 .replace("@@SKYLIST@@", list(skies))
                 .replace("@@OBJECTLIST@@", list(things))
                 .replace("@@MATERIALLIST@@", list(mats))
+                .replace("@@TOURSKY@@", listLiteral(skies))
+                .replace("@@TOUROVER@@", listLiteral(overs))
                 .replace("@@OVERLAYLIST@@", list(overs))
                 .replace("@@TOOL@@", Forge.TOOL)
                 .replace("@@PACK@@", project.name)
@@ -350,6 +395,11 @@ public final class Skript {
         Files.writeString(file, text + "\n" + tabs, StandardCharsets.UTF_8);
         Files.deleteIfExists(dir.resolve(base + " tabs.sk"));
         return file;
+    }
+
+    // a Skript list literal of the names, like "a", "b". an empty kind gets "none" so the tour still has one entry to report
+    private static String listLiteral(List<String> names) {
+        return names.isEmpty() ? "\"none\"" : names.stream().map(n -> "\"" + n + "\"").collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static String list(List<String> names) {
